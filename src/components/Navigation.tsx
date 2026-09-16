@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { CreditBalance } from "@/components/CreditBalance";
 
 export function Navigation() {
   const { user, isLoading, logout } = useAuth();
@@ -61,6 +62,7 @@ export function Navigation() {
               <div className="h-9 w-24 bg-gray-100 dark:bg-zinc-800 rounded animate-pulse"></div>
             ) : user ? (
               <div className="flex items-center gap-4">
+                <CreditBalance />
                 <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {user.name}
                 </span>
@@ -149,7 +151,10 @@ export function Navigation() {
                   </div>
                   <div className="flex flex-col">
                     <span className="text-sm font-semibold text-gray-900 dark:text-white">{user.name}</span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">{user.email}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 mb-2">{user.email}</span>
+                    <div className="self-start">
+                      <CreditBalance />
+                    </div>
                   </div>
                 </div>
                 <button

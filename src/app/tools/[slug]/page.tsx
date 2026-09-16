@@ -21,15 +21,18 @@ export async function generateStaticParams() {
 
 function OfficialWebsiteAction({ tool }: { tool: Recommendation }) {
   if (tool.integration === "NATIVE") {
+    // For MVP, route native integrations to the image workspace
+    const workspaceHref = "/workspace/image";
     return (
-      <button 
+      <Link 
+        href={workspaceHref}
         className="w-full sm:w-auto rounded-xl bg-brand-600 px-8 py-4 text-base font-semibold text-white transition-all hover:bg-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 flex justify-center items-center gap-2 shadow-sm"
       >
         Use in Platform
         <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
         </svg>
-      </button>
+      </Link>
     );
   }
 

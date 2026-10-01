@@ -51,5 +51,29 @@ export const storageService = {
       if (err instanceof StorageError) throw err;
       throw new StorageError(`Unexpected error during upload: ${err instanceof Error ? err.message : String(err)}`);
     }
+  },
+
+  /**
+   * Generates a temporary signed URL for a private asset.
+   */
+  async getSignedUrl(path: string, expiresIn: number = 3600): Promise<string> {
+    try {
+      const supabase = getServiceClient();
+      const bucketName = 'workflow-assets';
+      
+      const { data, error } = await supabase
+        .storage
+        .from(bucketName)
+        .createSignedUrl(path, expiresIn);
+        
+      if (error || !data) {
+        throw new StorageError(`Failed to generate signed URL: ${error?.message || 'Unknown error'}`);
+      }
+      
+      return data.signedUrl;
+    } catch (err) {
+      if (err instanceof StorageError) throw err;
+      throw new StorageError(`Unexpected error during signed URL generation: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 };

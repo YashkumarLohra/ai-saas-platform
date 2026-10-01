@@ -28,15 +28,37 @@ export async function GET(request: Request) {
         prompt: true,
         status: true,
         assetUrl: true,
-        errorDetails: true,
-        createdAt: true
+        creditsUsed: true,
+        createdAt: true,
+        updatedAt: true
       }
     });
 
-    // 3. Safe response returning only isolated workflows
+    const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
+    const now = Date.now();
+
+    // 3. Safe response returning only isolated workflows with proxy asset URLs
+    const safeWorkflows = workflows.map(w => {
+      let status = w.status;
+      let errorDetails = status === 'FAILED' ? "Generation failed due to an internal error." : undefined;
+
+      // MVP Stuck Workflow Recovery: Mark stale PENDING workflows as FAILED safely in the read path
+      if (status === 'PENDING' && (now - w.createdAt.getTime() > STALE_THRESHOLD_MS)) {
+        status = 'FAILED';
+        errorDetails = "Generation timed out.";
+      }
+
+      return {
+        ...w,
+        status,
+        errorDetails,
+        assetUrl: w.assetUrl && status === 'SUCCESS' ? `/api/workflows/${w.id}/asset` : null,
+      };
+    });
+
     return NextResponse.json({
       success: true,
-      data: workflows
+      data: safeWorkflows
     }, { status: 200 });
 
   } catch (error) {

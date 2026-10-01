@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getAuthenticatedUser } from '@/lib/auth-server';
 import { workflowOrchestrator } from '@/services/workflowOrchestrator';
 import { MockImageProvider } from '@/providers/MockImageProvider';
+import { OpenAIImageProvider } from '@/providers/OpenAIImageProvider';
 import { InsufficientCreditsError } from '@/services/creditService';
 import { 
   ProviderError, 
@@ -50,11 +51,14 @@ export async function POST(request: Request) {
 
     const { prompt, idempotencyKey } = validationResult.data;
 
-    // 4. Execution (Using Mock Provider per instructions)
-    const provider = new MockImageProvider();
+    // 4. Provider Selection Architecture (Safe Default to Mock)
+    const providerType = process.env.IMAGE_PROVIDER;
+    const provider = providerType === 'openai' 
+      ? new OpenAIImageProvider() 
+      : new MockImageProvider();
     
-    // Default credit cost for this MVP route
-    const creditCost = 1;
+    // 5. Configurable Credit Cost (Provisional)
+    const creditCost = parseInt(process.env.PROVISIONAL_CREDIT_COST || '1', 10);
 
     const result = await workflowOrchestrator.executeImageWorkflow(
       user.id, 
@@ -64,9 +68,14 @@ export async function POST(request: Request) {
       idempotencyKey
     );
 
+    const safeAssetUrl = result.assetUrl ? `/api/workflows/${result.runId}/asset` : null;
+
     return NextResponse.json({
       success: true,
-      data: result
+      data: {
+        ...result,
+        assetUrl: safeAssetUrl
+      }
     }, { 
       status: result.duplicate ? 200 : 201 // Distinguish exact duplicates vs new creation gracefully
     });

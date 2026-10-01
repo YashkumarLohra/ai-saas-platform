@@ -22,12 +22,18 @@ export class OpenAIImageProvider implements ImageProvider {
       };
     }
 
-    const model = request.options?.model || 'gpt-image-2.5-sunburst';
+    const defaultModel = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-sunburst';
+    const model = request.options?.model || defaultModel;
     const resolution = request.options?.aspectRatio || '1024x1024';
+
+    const timeoutMs = parseInt(process.env.OPENAI_TIMEOUT_MS || '25000', 10);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await fetch(this.endpoint, {
         method: 'POST',
+        signal: controller.signal,
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${this.apiKey}`
@@ -40,6 +46,8 @@ export class OpenAIImageProvider implements ImageProvider {
           response_format: 'b64_json' // Get base64 encoded image directly
         })
       });
+
+      clearTimeout(timeoutId);
 
       const data = await response.json();
 
@@ -76,7 +84,14 @@ export class OpenAIImageProvider implements ImageProvider {
         };
       }
 
-    } catch (err) {
+    } catch (err: any) {
+      if (err.name === 'AbortError') {
+        return {
+          success: false,
+          error: `Provider request timed out after ${timeoutMs}ms.`,
+          providerMetadata: { provider: 'openai', model: model, timeout: true }
+        };
+      }
       return {
         success: false,
         error: `Network or internal failure connecting to provider: ${err instanceof Error ? err.message : String(err)}`,

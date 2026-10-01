@@ -332,6 +332,9 @@ export default function ImageWorkspace() {
                   )}
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-4 pt-12">
                      <p className="text-white text-sm font-medium truncate" title={run.prompt}>{run.prompt}</p>
+                     <p className="text-gray-300 text-xs mt-1">
+                       {new Date(run.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                     </p>
                   </div>
                 </div>
               ))}

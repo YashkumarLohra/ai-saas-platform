@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getAuthenticatedUser } from '@/lib/auth-server';
 import { workflowOrchestrator } from '@/services/workflowOrchestrator';
-import { MockImageProvider } from '@/providers/MockImageProvider';
-import { OpenAIImageProvider } from '@/providers/OpenAIImageProvider';
+import {
+  ImageGenerationConfigError,
+  isImageGenerationEnabled,
+  resolveImageProvider,
+} from '@/lib/image-generation-config';
 import { InsufficientCreditsError } from '@/services/creditService';
 import { 
   ProviderError, 
@@ -17,7 +20,31 @@ const imageWorkflowSchema = z.object({
   idempotencyKey: z.string().min(1, "idempotencyKey is required")
 });
 
+function serviceUnavailableResponse() {
+  return NextResponse.json(
+    { success: false, error: "Image generation is currently unavailable." },
+    { status: 503, headers: { "Cache-Control": "no-store" } }
+  );
+}
+
 export async function POST(request: Request) {
+  // 1a. Feature Kill Switch (Fail-closed before auth, DB, credits, or provider)
+  if (!isImageGenerationEnabled()) {
+    return serviceUnavailableResponse();
+  }
+
+  // 1b. Strict Provider Resolution (Fail-closed before auth, DB, credits, or provider)
+  let provider;
+  try {
+    provider = resolveImageProvider();
+  } catch (error) {
+    if (error instanceof ImageGenerationConfigError) {
+      console.error("Image generation unavailable:", error.message);
+      return serviceUnavailableResponse();
+    }
+    throw error;
+  }
+
   // 2. Authentication Enforcement
   const user = await getAuthenticatedUser();
   if (!user) {
@@ -51,11 +78,7 @@ export async function POST(request: Request) {
 
     const { prompt, idempotencyKey } = validationResult.data;
 
-    // 4. Provider Selection Architecture (Safe Default to Mock)
-    const providerType = process.env.IMAGE_PROVIDER;
-    const provider = providerType === 'openai' 
-      ? new OpenAIImageProvider() 
-      : new MockImageProvider();
+    // 4. Provider resolved fail-closed in step 1b
     
     // 5. Configurable Credit Cost (Provisional)
     const creditCost = parseInt(process.env.PROVISIONAL_CREDIT_COST || '1', 10);

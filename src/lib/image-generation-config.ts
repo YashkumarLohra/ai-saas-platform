@@ -1,6 +1,7 @@
 import { ImageProvider } from "../interfaces/ImageProvider";
 import { MockImageProvider } from "../providers/MockImageProvider";
 import { OpenAIImageProvider } from "../providers/OpenAIImageProvider";
+import { assertStorageConfigured } from "../services/storageService";
 
 /**
  * Typed error raised when image generation configuration is disabled or invalid.
@@ -63,6 +64,16 @@ export function resolveImageProvider(): ImageProvider {
 }
 
 /**
+ * Shared pre-flight readiness path for image generation: resolves the provider
+ * fail-closed and validates Storage credentials before workflow execution.
+ */
+export function resolveImageGenerationProvider(): ImageProvider {
+  const provider = resolveImageProvider();
+  assertStorageConfigured();
+  return provider;
+}
+
+/**
  * Determines whether image generation can safely be offered in the UI
  * using the exact same server-side validation rules as the API route.
  */
@@ -72,7 +83,7 @@ export function canOfferImageGenerationInUi(): boolean {
   }
 
   try {
-    resolveImageProvider();
+    resolveImageGenerationProvider();
     return true;
   } catch {
     return false;

@@ -1,17 +1,32 @@
 import { createClient } from '@supabase/supabase-js';
 import { StorageError } from '../lib/errors';
 
+export interface StorageConfig {
+  url: string;
+  serviceRoleKey: string;
+}
+
+/**
+ * Validates required server-side Supabase Storage credentials synchronously.
+ * Throws StorageError when URL or service-role key is missing or blank.
+ */
+export function assertStorageConfigured(): StorageConfig {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+
+  if (!url || !serviceRoleKey) {
+    throw new StorageError("Storage service is not configured.");
+  }
+
+  return { url, serviceRoleKey };
+}
+
 // Initialize a separate service role client for backend admin tasks like storage upload.
 // In tests, these variables can be mocked or the module can be mocked.
 function getServiceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  
-  if (!url || !serviceRoleKey) {
-    console.warn("StorageService: Missing Supabase credentials. Ensure SUPABASE_SERVICE_ROLE_KEY is set.");
-  }
-  
-  return createClient(url || 'http://localhost', serviceRoleKey || 'dummy_key', {
+  const { url, serviceRoleKey } = assertStorageConfigured();
+
+  return createClient(url, serviceRoleKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false

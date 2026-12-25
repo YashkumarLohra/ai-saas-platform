@@ -5,7 +5,7 @@ import { workflowOrchestrator } from '@/services/workflowOrchestrator';
 import {
   ImageGenerationConfigError,
   isImageGenerationEnabled,
-  resolveImageProvider,
+  resolveImageGenerationProvider,
 } from '@/lib/image-generation-config';
 import { InsufficientCreditsError } from '@/services/creditService';
 import { 
@@ -33,12 +33,15 @@ export async function POST(request: Request) {
     return serviceUnavailableResponse();
   }
 
-  // 1b. Strict Provider Resolution (Fail-closed before auth, DB, credits, or provider)
+  // 1b. Strict Provider & Storage Pre-flight (Fail-closed before auth, DB, credits, or provider)
   let provider;
   try {
-    provider = resolveImageProvider();
+    provider = resolveImageGenerationProvider();
   } catch (error) {
-    if (error instanceof ImageGenerationConfigError) {
+    if (
+      error instanceof ImageGenerationConfigError ||
+      error instanceof StorageError
+    ) {
       console.error("Image generation unavailable:", error.message);
       return serviceUnavailableResponse();
     }
